@@ -6,8 +6,16 @@ import { CreateBoletoDto, UpdateBoletoDto } from './boleto.dto';
 export class BoletoService {
   constructor(private readonly prisma: PrismaService) {}
   create(dto: CreateBoletoDto) {
-    return this.prisma.boleto.create({ data: { ...dto } as Prisma.BoletoUncheckedCreateInput });
-  }
+  return this.prisma.boleto.upsert({
+    where: {
+      cobrancaId: dto.cobrancaId
+    },
+    update: {},
+    create: {
+      ...dto
+    } as Prisma.BoletoUncheckedCreateInput
+  });
+}
   findAll(page: number, limit: number) {
     return this.prisma.boleto.findMany({ skip: (page - 1) * limit, take: limit, orderBy: { id: 'desc' } });
   }

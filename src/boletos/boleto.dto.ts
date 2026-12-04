@@ -2,13 +2,13 @@ import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { IsInt, Min, Max, IsString, MaxLength, IsNumber, IsEnum, IsDateString, IsUrl, Matches, ValidateIf } from 'class-validator';
 import { SituacaoCobranca, FormaPagamento } from '@prisma/client';
 export class CreateBoletoDto {
-  @ApiProperty({ example: 1 })
+  @ApiProperty({ example: 5 })
   @IsInt() @Min(1) @Max(4294967295)
   cobrancaId!: number;
-  @ApiPropertyOptional({ example: "DEMONSTRACAO-001" })
+  @ApiPropertyOptional({ example: "DEMONSTRACAO-005" })
   @ValidateIf((_object, value) => value !== undefined) @IsString() @MaxLength(255)
   codigoBarras?: string;
-  @ApiPropertyOptional({ example: "DEMO-001" })
+  @ApiPropertyOptional({ example: "DEMO-005" })
   @ValidateIf((_object, value) => value !== undefined) @IsString() @MaxLength(255)
   linhaDigitavel?: string;
   @ApiPropertyOptional({ example: "https://example.com/boleto.pdf" })

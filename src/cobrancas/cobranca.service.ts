@@ -6,8 +6,23 @@ import { CreateCobrancaDto, UpdateCobrancaDto } from './cobranca.dto';
 export class CobrancaService {
   constructor(private readonly prisma: PrismaService) {}
   create(dto: CreateCobrancaDto) {
-    return this.prisma.cobranca.create({ data: { ...dto, ...(dto.competencia !== undefined ? { competencia: new Date(dto.competencia) } : {}), ...(dto.vencimento !== undefined ? { vencimento: new Date(dto.vencimento) } : {}) } as Prisma.CobrancaUncheckedCreateInput });
-  }
+  const competencia = new Date(dto.competencia);
+
+  return this.prisma.cobranca.upsert({
+    where: {
+      imovelId_competencia: {
+        imovelId: dto.imovelId,
+        competencia: competencia
+      }
+    },
+    update: {},
+    create: {
+      ...dto,
+      competencia: competencia,
+      vencimento: new Date(dto.vencimento)
+    }
+  });
+}
   findAll(page: number, limit: number) {
     return this.prisma.cobranca.findMany({ skip: (page - 1) * limit, take: limit, orderBy: { id: 'desc' } });
   }

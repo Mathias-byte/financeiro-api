@@ -5,16 +5,16 @@ export class CreateCobrancaDto {
   @ApiProperty({ example: 1 })
   @IsInt() @Min(1) @Max(4294967295)
   imovelId!: number;
-  @ApiPropertyOptional({ example: "Taxa condominial" })
+  @ApiPropertyOptional({ example: "Taxa condominial dezembro" })
   @ValidateIf((_object, value) => value !== undefined) @IsString() @MaxLength(255)
   descricao?: string;
-  @ApiProperty({ example: "2026-10-01" })
+  @ApiProperty({ example: "2026-12-01" })
   @Matches(/^\d{4}-\d{2}-\d{2}$/) @IsDateString({ strict: true })
   competencia!: string;
-  @ApiProperty({ example: 500 })
+  @ApiProperty({ example: 600 })
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) @Max(99999999.99)
   valor!: number;
-  @ApiProperty({ example: "2026-10-10" })
+  @ApiProperty({ example: "2026-12-10" })
   @Matches(/^\d{4}-\d{2}-\d{2}$/) @IsDateString({ strict: true })
   vencimento!: string;
   @ApiPropertyOptional({ example: "PENDENTE", enum: SituacaoCobranca })
