@@ -1,39 +1,24 @@
-# Imagem Node.js 24
-FROM node:24-bookworm-slim
+FROM node:22-alpine
 
-# Diretório da aplicação
 WORKDIR /app
 
-# Dependências necessárias ao Prisma
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
-        openssl \
-        ca-certificates && \
-    rm -rf /var/lib/apt/lists/*
-
-# Copiar arquivos de dependências
+# Instala dependências
 COPY package*.json ./
+RUN npm ci
 
-# Instalar dependências
-RUN npm ci --fetch-retries=5 \
-    --fetch-retry-mintimeout=20000 \
-    --fetch-retry-maxtimeout=120000 \
-    --fetch-timeout=300000
-
-# Copiar código-fonte
+# Copia o código e o schema do Prisma
 COPY . .
 
-# Gerar Prisma Client com variável temporária
-RUN DATABASE_URL="placeholder" npx prisma generate && \
-    npm run build && \
-    find dist -name "main.js"
+# Gera o Prisma Client e compila o projeto NestJS
+RUN npx prisma generate
+RUN npm run build
 
-# Configuração da aplicação
-ENV NODE_ENV=development
+# Porta padrão do MS Financeiro na arquitetura do PropTech
 ENV PORT=7523
-
-# Porta da aplicação
 EXPOSE 7523
 
-# Inicialização da aplicação
+# Verifica a saúde da API e do banco via rota /api/health
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://localhost:${PORT:-7523}/api/health || exit 1
+
 CMD ["npm", "run", "start:prod"]

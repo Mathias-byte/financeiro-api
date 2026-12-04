@@ -1,19 +1,19 @@
 services:
-  condominio-financeiro-api:
-    build:
-      context: .
-      dockerfile: Dockerfile
-
-    image: condominio-financeiro-api:latest
-
-    container_name: condominio-financeiro-api
-
+  mysql:
+    image: mysql:8.4
     ports:
-      - "7523:7523"
-
-    env_file:
-      - .env
-
+      - "3307:3306"
     environment:
-      NODE_ENV: production
-      PORT: "7523"
+      MYSQL_DATABASE: 20262M_prj5_condominio_financeiro
+      MYSQL_USER: financeiro
+      MYSQL_PASSWORD: financeiro_dev
+      MYSQL_ROOT_PASSWORD: root_dev
+    volumes:
+      - financeiro_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+volumes:
+  financeiro_data:
