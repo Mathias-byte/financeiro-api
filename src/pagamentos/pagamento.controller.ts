@@ -10,7 +10,13 @@ export class PagamentoController {
   @Post() @ApiOperation({ summary: 'Cadastrar pagamento' })
   create(@Body() dto: CreatePagamentoDto) { return this.service.create(dto); }
   @Get() @ApiOperation({ summary: 'Listar pagamentos' })
-  findAll(@Query() query: PaginationDto) { return this.service.findAll(query.page, query.limit); }
+  findAll(@Query() query: PaginationDto) {
+  return this.service.findAll(
+    query.page,
+    query.pageSize ?? query.limit,
+    query.status
+  );
+}
   @Get(':id') @ApiOperation({ summary: 'Consultar pelo ID' })
   findOne(@Param('id', ParseIntPipe) id: number) { return this.service.findOne(id); }
   @Patch(':id') @ApiOperation({ summary: 'Alterar registro' })

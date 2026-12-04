@@ -8,9 +8,27 @@ export class DespesaService {
   create(dto: CreateDespesaDto) {
     return this.prisma.despesa.create({ data: { ...dto, ...(dto.data !== undefined ? { data: new Date(dto.data) } : {}) } as Prisma.DespesaUncheckedCreateInput });
   }
-  findAll(page: number, limit: number) {
-    return this.prisma.despesa.findMany({ skip: (page - 1) * limit, take: limit, orderBy: { id: 'desc' } });
-  }
+  async findAll(
+  page: number,
+  limit: number,
+  status?: number
+) {
+  const where: Prisma.DespesaWhereInput = {
+    status
+  };
+
+  const [data, total] = await Promise.all([
+    this.prisma.despesa.findMany({
+      where,
+      skip: (page - 1) * limit,
+      take: limit,
+      orderBy: { id: 'desc' }
+    }),
+    this.prisma.despesa.count({ where })
+  ]);
+
+  return { data, total };
+}
   async findOne(id: number) {
     const item = await this.prisma.despesa.findUnique({ where: { id } });
     if (!item) throw new NotFoundException('Registro não encontrado.');

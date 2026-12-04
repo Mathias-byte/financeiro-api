@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
-import { IsInt, Min, Max } from 'class-validator';
+import { IsInt, Min, Max, IsOptional, IsEnum } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { SituacaoCobranca } from '@prisma/client';
 
 export class PaginationDto {
   @ApiPropertyOptional({ type: Number, default: 1 })
@@ -9,10 +10,29 @@ export class PaginationDto {
   @Min(1)
   page: number = 1;
 
-  @ApiPropertyOptional({ type: Number, default: 20, maximum: 100 })
+  @ApiPropertyOptional({ type: Number, default: 20 })
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(500)
   limit: number = 20;
+
+  @ApiPropertyOptional({ type: Number })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(500)
+  pageSize?: number;
+
+  @ApiPropertyOptional({ type: Number })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  status?: number;
+
+  @ApiPropertyOptional({ enum: SituacaoCobranca })
+  @IsOptional()
+  @IsEnum(SituacaoCobranca)
+  situacao?: SituacaoCobranca;
 }

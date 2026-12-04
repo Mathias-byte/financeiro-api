@@ -10,7 +10,14 @@ export class CobrancaController {
   @Post() @ApiOperation({ summary: 'Cadastrar cobranca' })
   create(@Body() dto: CreateCobrancaDto) { return this.service.create(dto); }
   @Get() @ApiOperation({ summary: 'Listar cobrancas' })
-  findAll(@Query() query: PaginationDto) { return this.service.findAll(query.page, query.limit); }
+  findAll(@Query() query: PaginationDto) {
+  return this.service.findAll(
+    query.page,
+    query.pageSize ?? query.limit,
+    query.status,
+    query.situacao
+  );
+}
   @Get(':id') @ApiOperation({ summary: 'Consultar pelo ID' })
   findOne(@Param('id', ParseIntPipe) id: number) { return this.service.findOne(id); }
   @Patch(':id')

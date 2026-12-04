@@ -16,9 +16,27 @@ export class BoletoService {
     } as Prisma.BoletoUncheckedCreateInput
   });
 }
-  findAll(page: number, limit: number) {
-    return this.prisma.boleto.findMany({ skip: (page - 1) * limit, take: limit, orderBy: { id: 'desc' } });
-  }
+  async findAll(
+  page: number,
+  limit: number,
+  status?: number
+) {
+  const where: Prisma.BoletoWhereInput = {
+    status
+  };
+
+  const [data, total] = await Promise.all([
+    this.prisma.boleto.findMany({
+      where,
+      skip: (page - 1) * limit,
+      take: limit,
+      orderBy: { id: 'desc' }
+    }),
+    this.prisma.boleto.count({ where })
+  ]);
+
+  return { data, total };
+}
   async findOne(id: number) {
     const item = await this.prisma.boleto.findUnique({ where: { id } });
     if (!item) throw new NotFoundException('Registro não encontrado.');

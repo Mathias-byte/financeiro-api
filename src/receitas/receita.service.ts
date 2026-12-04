@@ -8,9 +8,27 @@ export class ReceitaService {
   create(dto: CreateReceitaDto) {
     return this.prisma.receita.create({ data: { ...dto, ...(dto.data !== undefined ? { data: new Date(dto.data) } : {}) } as Prisma.ReceitaUncheckedCreateInput });
   }
-  findAll(page: number, limit: number) {
-    return this.prisma.receita.findMany({ skip: (page - 1) * limit, take: limit, orderBy: { id: 'desc' } });
-  }
+  async findAll(
+  page: number,
+  limit: number,
+  status?: number
+) {
+  const where: Prisma.ReceitaWhereInput = {
+    status
+  };
+
+  const [data, total] = await Promise.all([
+    this.prisma.receita.findMany({
+      where,
+      skip: (page - 1) * limit,
+      take: limit,
+      orderBy: { id: 'desc' }
+    }),
+    this.prisma.receita.count({ where })
+  ]);
+
+  return { data, total };
+}
   async findOne(id: number) {
     const item = await this.prisma.receita.findUnique({ where: { id } });
     if (!item) throw new NotFoundException('Registro não encontrado.');

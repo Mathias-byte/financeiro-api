@@ -23,9 +23,29 @@ export class CobrancaService {
     }
   });
 }
-  findAll(page: number, limit: number) {
-    return this.prisma.cobranca.findMany({ skip: (page - 1) * limit, take: limit, orderBy: { id: 'desc' } });
-  }
+  async findAll(
+  page: number,
+  limit: number,
+  status?: number,
+  situacao?: Prisma.CobrancaWhereInput['situacao']
+) {
+  const where: Prisma.CobrancaWhereInput = {
+    status,
+    situacao
+  };
+
+  const [data, total] = await Promise.all([
+    this.prisma.cobranca.findMany({
+      where,
+      skip: (page - 1) * limit,
+      take: limit,
+      orderBy: { id: 'desc' }
+    }),
+    this.prisma.cobranca.count({ where })
+  ]);
+
+  return { data, total };
+}
   async findOne(id: number) {
     const item = await this.prisma.cobranca.findUnique({ where: { id } });
     if (!item) throw new NotFoundException('Registro não encontrado.');
