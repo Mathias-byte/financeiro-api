@@ -11,10 +11,12 @@ export class DespesaService {
   async findAll(
   page: number,
   limit: number,
-  status?: number
+  status?: number,
+  categoria?: string
 ) {
   const where: Prisma.DespesaWhereInput = {
-    status
+    status,
+    categoria
   };
 
   const [data, total] = await Promise.all([

@@ -11,10 +11,12 @@ export class PagamentoService {
   async findAll(
   page: number,
   limit: number,
-  status?: number
+  status?: number,
+  formaPagamento?: Prisma.PagamentoWhereInput['formaPagamento']
 ) {
   const where: Prisma.PagamentoWhereInput = {
-    status
+    status,
+    formaPagamento
   };
 
   const [data, total] = await Promise.all([

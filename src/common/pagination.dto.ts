@@ -1,7 +1,14 @@
 import { Type } from 'class-transformer';
-import { IsInt, Min, Max, IsOptional, IsEnum } from 'class-validator';
+import {
+  IsInt,
+  Min,
+  Max,
+  IsOptional,
+  IsEnum,
+  IsString
+} from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { SituacaoCobranca } from '@prisma/client';
+import { SituacaoCobranca, FormaPagamento } from '@prisma/client';
 
 export class PaginationDto {
   @ApiPropertyOptional({ type: Number, default: 1 })
@@ -35,4 +42,14 @@ export class PaginationDto {
   @IsOptional()
   @IsEnum(SituacaoCobranca)
   situacao?: SituacaoCobranca;
+
+  @ApiPropertyOptional({ enum: FormaPagamento })
+  @IsOptional()
+  @IsEnum(FormaPagamento)
+  formaPagamento?: FormaPagamento;
+
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsString()
+  categoria?: string;
 }

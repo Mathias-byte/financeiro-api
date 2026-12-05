@@ -14,7 +14,8 @@ export class DespesaController {
   return this.service.findAll(
     query.page,
     query.pageSize ?? query.limit,
-    query.status
+    query.status,
+    query.categoria
   );
 }
   @Get(':id') @ApiOperation({ summary: 'Consultar pelo ID' })

@@ -14,7 +14,8 @@ export class PagamentoController {
   return this.service.findAll(
     query.page,
     query.pageSize ?? query.limit,
-    query.status
+    query.status,
+    query.formaPagamento
   );
 }
   @Get(':id') @ApiOperation({ summary: 'Consultar pelo ID' })
