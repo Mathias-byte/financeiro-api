@@ -9,19 +9,10 @@ export class CobrancaService {
   constructor(private readonly prisma: PrismaService) {}
 
   create(dto: CreateCobrancaDto) {
-    const competencia = new Date(dto.competencia);
-
-    return this.prisma.cobranca.upsert({
-      where: {
-        imovelId_competencia: {
-          imovelId: dto.imovelId,
-          competencia: competencia
-        }
-      },
-      update: {},
-      create: {
+    return this.prisma.cobranca.create({
+      data: {
         ...dto,
-        competencia: competencia,
+        competencia: new Date(dto.competencia),
         vencimento: new Date(dto.vencimento)
       },
       include: {
