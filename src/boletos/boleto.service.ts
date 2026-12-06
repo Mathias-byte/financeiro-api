@@ -1,4 +1,3 @@
-
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -29,20 +28,29 @@ export class BoletoService {
     status?: number,
     imovelId?: number,
     cobrancaId?: number,
-    busca?: string
+    busca?: string,
+    imovelIds?: number[]
   ) {
     const termo = busca?.trim();
 
     const where: Prisma.BoletoWhereInput = {
       status,
       cobrancaId,
-      ...(imovelId !== undefined
+      ...(imovelIds !== undefined
         ? {
             cobranca: {
-              imovelId
+              imovelId: {
+                in: imovelIds
+              }
             }
           }
-        : {}),
+        : imovelId !== undefined
+          ? {
+              cobranca: {
+                imovelId
+              }
+            }
+          : {}),
       ...(termo
         ? {
             OR: [
@@ -84,9 +92,20 @@ export class BoletoService {
     return { data, total };
   }
 
-  async findOne(id: number) {
-    const item = await this.prisma.boleto.findUnique({
-      where: { id },
+  async findOne(id: number, imovelIds?: number[]) {
+    const item = await this.prisma.boleto.findFirst({
+      where: {
+        id,
+        ...(imovelIds !== undefined
+          ? {
+              cobranca: {
+                imovelId: {
+                  in: imovelIds
+                }
+              }
+            }
+          : {})
+      },
       include: {
         cobranca: true
       }

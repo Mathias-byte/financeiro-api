@@ -1,12 +1,24 @@
-
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, ParseIntPipe, HttpCode } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  ParseIntPipe,
+  HttpCode,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { ReceitaService } from './receita.service';
 import { CreateReceitaDto, UpdateReceitaDto } from './receita.dto';
 import { PaginationDto } from '../common/pagination.dto';
+import { Roles } from '../auth/roles.decorator';
 
 @Controller('receitas')
 @ApiTags('receitas')
+@Roles('SINDICO')
 export class ReceitaController {
   constructor(private readonly service: ReceitaService) {}
 

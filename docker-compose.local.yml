@@ -1,0 +1,29 @@
+services:
+  financeiro-api:
+    environment:
+      DATABASE_URL: "${DATABASE_URL_DOCKER:?DATABASE_URL_DOCKER obrigatoria}"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  mysql:
+    image: mysql:8.4
+    profiles:
+      - local
+    ports:
+      - "127.0.0.1:3307:3306"
+    environment:
+      MYSQL_DATABASE: 20262M_prj5_condominio_financeiro
+      MYSQL_USER: financeiro
+      MYSQL_PASSWORD: financeiro_dev
+      MYSQL_ROOT_PASSWORD: root_dev
+    volumes:
+      - financeiro_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  financeiro_data:

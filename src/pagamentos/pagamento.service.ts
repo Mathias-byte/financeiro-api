@@ -1,4 +1,3 @@
-
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -86,7 +85,8 @@ export class PagamentoService {
     formaPagamento?: Prisma.PagamentoWhereInput['formaPagamento'],
     imovelId?: number,
     cobrancaId?: number,
-    busca?: string
+    busca?: string,
+    imovelIds?: number[]
   ) {
     const termo = busca?.trim();
 
@@ -94,13 +94,21 @@ export class PagamentoService {
       status,
       formaPagamento,
       cobrancaId,
-      ...(imovelId !== undefined
+      ...(imovelIds !== undefined
         ? {
             cobranca: {
-              imovelId
+              imovelId: {
+                in: imovelIds
+              }
             }
           }
-        : {}),
+        : imovelId !== undefined
+          ? {
+              cobranca: {
+                imovelId
+              }
+            }
+          : {}),
       ...(termo
         ? {
             OR: [
@@ -137,9 +145,20 @@ export class PagamentoService {
     return { data, total };
   }
 
-  async findOne(id: number) {
-    const item = await this.prisma.pagamento.findUnique({
-      where: { id },
+  async findOne(id: number, imovelIds?: number[]) {
+    const item = await this.prisma.pagamento.findFirst({
+      where: {
+        id,
+        ...(imovelIds !== undefined
+          ? {
+              cobranca: {
+                imovelId: {
+                  in: imovelIds
+                }
+              }
+            }
+          : {})
+      },
       include: {
         cobranca: true
       }

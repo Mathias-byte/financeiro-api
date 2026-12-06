@@ -1,12 +1,24 @@
-
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, ParseIntPipe, HttpCode } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  ParseIntPipe,
+  HttpCode,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { DespesaService } from './despesa.service';
 import { CreateDespesaDto, UpdateDespesaDto } from './despesa.dto';
 import { PaginationDto } from '../common/pagination.dto';
+import { Roles } from '../auth/roles.decorator';
 
 @Controller('despesas')
 @ApiTags('despesas')
+@Roles('SINDICO')
 export class DespesaController {
   constructor(private readonly service: DespesaService) {}
 

@@ -1,4 +1,3 @@
-
 services:
   financeiro-api:
     build:
@@ -7,32 +6,8 @@ services:
     container_name: financeiro-api
     restart: unless-stopped
     ports:
-      - "7523:7523"
+      - "${PORT:?PORT obrigatoria}:${PORT:?PORT obrigatoria}"
     env_file:
       - .env
     environment:
-      PORT: 7523
       NODE_ENV: production
-      DATABASE_URL: "mysql://financeiro:financeiro_dev@mysql:3306/20262M_prj5_condominio_financeiro"
-
-  mysql:
-    image: mysql:8.4
-    profiles:
-      - local
-    ports:
-      - "127.0.0.1:3307:3306"
-    environment:
-      MYSQL_DATABASE: 20262M_prj5_condominio_financeiro
-      MYSQL_USER: financeiro
-      MYSQL_PASSWORD: financeiro_dev
-      MYSQL_ROOT_PASSWORD: root_dev
-    volumes:
-      - financeiro_data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-
-volumes:
-  financeiro_data:

@@ -9,8 +9,8 @@ pipeline {
 
     environment {
         APP_NAME = 'financeiro-api'
-        APP_PORT             = '7523'
-        INFISICAL_PROJECT_ID = ''  // projeto "Financeiro" (não é segredo)
+
+        INFISICAL_PROJECT_ID = 'b9ba187d-63bb-4103-9a06-fb862e717483'  // projeto "Financeiro" (não é segredo)
         INFISICAL_ENV        = 'dev'                  // ambiente do Infisical (slug: dev/prod)
         INFISICAL_PATH       = '/'                    // pasta dos segredos dentro do ambiente
     }
@@ -45,12 +45,19 @@ pipeline {
                             rm -f .env
                         
                             npx -y @infisical/cli export \
+                                --projectId="$INFISICAL_PROJECT_ID" \
                                 --env="$INFISICAL_ENV" \
-                                --path="/" \
+                                --path="$INFISICAL_PATH" \
                                 --token="$INFISICAL_TOKEN" \
                                 > .env
                         
                             test -s .env || { echo "ERRO: .env vazio."; exit 1; }
+                            for key in DATABASE_URL JWT_SECRET PORT; do
+                                if ! grep -q "^${key}=." .env; then
+                                    echo "ERRO: Variavel obrigatoria ausente ou vazia: $key"
+                                     exit 1
+                                fi
+                            done
                         
                             echo "Variáveis carregadas:"
                             cut -d= -f1 .env
@@ -127,7 +134,7 @@ pipeline {
                     echo "Verificando saúde da API..."
 
                     for i in $(seq 1 30); do
-                        if docker exec "$APP_NAME" wget -T 2 -qO- "http://127.0.0.1:$APP_PORT/health" > /dev/null; then;
+                       if docker exec "$APP_NAME" sh -c 'wget -T 2 -qO- "http://127.0.0.1:$PORT/health"' > /dev/null; then
                             echo "API Financeiro funcionando."
                             exit 0
                         fi
@@ -149,7 +156,7 @@ pipeline {
             ====================================
              CONDOMINIO FINANCEIRO
              DEPLOY EXECUTADO COM SUCESSO
-             PORTA: 7523
+             PORTA: CONFIGURADA VIA INFISICAL
             ====================================
             '''
         }
