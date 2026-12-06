@@ -1,0 +1,40 @@
+
+services:
+  financeiro-api-test:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: financeiro-api-test
+    ports:
+      - "127.0.0.1:7524:7524"
+    environment:
+      NODE_ENV: development
+      PORT: 7524
+      API_PREFIX: condominio/financeiro
+      SWAGGER_ENABLED: "false"
+      JWT_SECRET: financeiro_jwt_apenas_testes
+      DATABASE_URL: "mysql://financeiro_test:financeiro_test_dev@mysql-test:3306/financeiro_test"
+    depends_on:
+      mysql-test:
+        condition: service_healthy
+
+  mysql-test:
+    image: mysql:8.4
+    container_name: financeiro-mysql-test
+    ports:
+      - "127.0.0.1:3308:3306"
+    environment:
+      MYSQL_DATABASE: financeiro_test
+      MYSQL_USER: financeiro_test
+      MYSQL_PASSWORD: financeiro_test_dev
+      MYSQL_ROOT_PASSWORD: root_test_dev
+    volumes:
+      - financeiro_test_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  financeiro_test_data:
