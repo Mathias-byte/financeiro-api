@@ -1,3 +1,4 @@
+
 import { Type } from 'class-transformer';
 import {
   IsInt,
@@ -5,7 +6,8 @@ import {
   Max,
   IsOptional,
   IsEnum,
-  IsString
+  IsString,
+  MaxLength
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { SituacaoCobranca, FormaPagamento } from '@prisma/client';
@@ -52,4 +54,26 @@ export class PaginationDto {
   @IsOptional()
   @IsString()
   categoria?: string;
+
+  @ApiPropertyOptional({ type: Number, example: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(4294967295)
+  imovelId?: number;
+
+  @ApiPropertyOptional({ type: Number, example: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(4294967295)
+  cobrancaId?: number;
+
+  @ApiPropertyOptional({ type: String, example: 'Taxa' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  busca?: string;
 }
