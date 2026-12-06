@@ -3,6 +3,8 @@ import { Prisma } from '@prisma/client';
 @Catch(Prisma.PrismaClientKnownRequestError)
 export class PrismaFilter implements ExceptionFilter {
   catch(error: Prisma.PrismaClientKnownRequestError, host: ArgumentsHost) {
+    console.error('ERRO PRISMA:', error.code);
+    console.error(error.message);
     const codes: Record<string, [number, string]> = {
       P2002: [409, 'Já existe um registro com estes campos únicos.'],
       P2003: [400, 'A cobrança informada não existe ou possui vínculos que impedem esta operação.'],

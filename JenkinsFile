@@ -8,7 +8,7 @@ pipeline {
     }
 
     environment {
-        APP_NAME = 'condominio-financeiro-api'
+        APP_NAME = 'financeiro-api'
         APP_PORT             = '7523'
         INFISICAL_PROJECT_ID = ''  // projeto "Financeiro" (não é segredo)
         INFISICAL_ENV        = 'dev'                  // ambiente do Infisical (slug: dev/prod)
@@ -45,8 +45,8 @@ pipeline {
                             rm -f .env
                         
                             npx -y @infisical/cli export \
-                                --env="dev" \
-                                --path="/hemovida" \
+                                --env="$INFISICAL_ENV" \
+                                --path="/" \
                                 --token="$INFISICAL_TOKEN" \
                                 > .env
                         
@@ -122,7 +122,21 @@ pipeline {
                     docker compose ps
 
                     echo "Versão do Node.js no container:"
-                    docker exec "$APP_NAME" node -v
+                                        docker exec "$APP_NAME" node -v
+
+                    echo "Verificando saúde da API..."
+
+                    for i in $(seq 1 30); do
+                        if docker exec "$APP_NAME" wget -T 2 -qO- "http://127.0.0.1:$APP_PORT/health" > /dev/null; then;
+                            echo "API Financeiro funcionando."
+                            exit 0
+                        fi
+                        sleep 2
+                    done
+
+                    echo "ERRO: API não respondeu ao Healthcheck."
+                    exit 1
+                        
                 '''
             }
         }
@@ -133,7 +147,7 @@ pipeline {
         success {
             echo '''
             ====================================
-             HEMOVIDA ESTOQUE
+             CONDOMINIO FINANCEIRO
              DEPLOY EXECUTADO COM SUCESSO
              PORTA: 7523
             ====================================
@@ -143,17 +157,17 @@ pipeline {
         failure {
             echo '''
             ====================================
-             HEMOVIDA ESTOQUE
+             CONDOMINIO FINANCEIRO
              FALHA NA EXECUÇÃO DO PIPELINE
             ====================================
             '''
         }
 
-        // always {
-        //     sh '''
-        //         set +x
-        //         rm -f .env
-        //     '''
-        // }
+        always {
+            sh '''
+                set +x
+                rm -f .env
+        '''
+}
     }
 }
