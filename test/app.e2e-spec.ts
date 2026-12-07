@@ -49,6 +49,8 @@ describe('Financeiro API (E2E)', () => {
       count: vi.fn(),
       findFirst: vi.fn(),
       create: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
     },
     pagamento: {
       findMany: vi.fn(),
@@ -57,6 +59,7 @@ describe('Financeiro API (E2E)', () => {
       findUnique: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
     },
     receita: {
       findMany: vi.fn(),

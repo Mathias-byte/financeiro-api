@@ -7,7 +7,10 @@ import {
   afterEach,
   vi,
 } from 'vitest';
-import { NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { CobrancaService } from './cobranca.service';
 import type { PrismaService } from '../prisma/prisma.service';
 
@@ -25,6 +28,12 @@ describe('CobrancaService', () => {
       update: vi.fn(),
       updateMany: vi.fn(),
       delete: vi.fn(),
+    },
+    boleto: {
+      updateMany: vi.fn(),
+    },
+    pagamento: {
+      updateMany: vi.fn(),
     },
   };
 
@@ -198,6 +207,118 @@ describe('CobrancaService', () => {
         id: 10,
         status: 0,
       });
+    });
+
+    it('deve excluir também o boleto e os pagamentos da cobrança', async () => {
+      prisma.cobranca.update.mockResolvedValue({
+        id: 10,
+        status: 0,
+      });
+
+      await service.remove(10);
+
+      expect(prisma.boleto.updateMany)
+        .toHaveBeenCalledWith({
+          where: { cobrancaId: 10 },
+          data: { status: 0 },
+        });
+
+      expect(prisma.pagamento.updateMany)
+        .toHaveBeenCalledWith({
+          where: { cobrancaId: 10 },
+          data: { status: 0 },
+        });
+    });
+  });
+
+  describe('Criação com exclusão lógica', () => {
+    const dto = {
+      imovelId: 1,
+      descricao: 'Taxa de dezembro',
+      competencia: '2026-12-01',
+      vencimento: '2026-12-10',
+      valor: 850,
+    };
+
+    beforeEach(() => {
+      prisma.cobranca.findUniqueOrThrow
+        .mockResolvedValue({ id: 7 });
+    });
+
+    it('deve criar a cobrança quando não existe registro para o imóvel e a competência', async () => {
+      prisma.cobranca.findFirst.mockResolvedValue(null);
+      prisma.cobranca.create.mockResolvedValue({ id: 7 });
+
+      await service.create(dto);
+
+      expect(prisma.cobranca.findFirst)
+        .toHaveBeenCalledWith({
+          where: {
+            imovelId: 1,
+            competencia: new Date('2026-12-01'),
+          },
+        });
+
+      expect(prisma.cobranca.create)
+        .toHaveBeenCalledTimes(1);
+
+      expect(prisma.cobranca.update)
+        .not.toHaveBeenCalled();
+    });
+
+    it('deve recusar com 409 quando já existe cobrança ativa para o imóvel e a competência', async () => {
+      prisma.cobranca.findFirst.mockResolvedValue({
+        id: 7,
+        status: 1,
+      });
+
+      await expect(service.create(dto))
+        .rejects
+        .toBeInstanceOf(ConflictException);
+
+      expect(prisma.cobranca.create)
+        .not.toHaveBeenCalled();
+
+      expect(prisma.cobranca.update)
+        .not.toHaveBeenCalled();
+    });
+
+    it('deve reativar a cobrança excluída com os novos dados e sem o boleto e os pagamentos antigos', async () => {
+      prisma.cobranca.findFirst.mockResolvedValue({
+        id: 7,
+        status: 0,
+      });
+      prisma.cobranca.update.mockResolvedValue({ id: 7 });
+
+      await service.create(dto);
+
+      expect(prisma.cobranca.create)
+        .not.toHaveBeenCalled();
+
+      expect(prisma.boleto.updateMany)
+        .toHaveBeenCalledWith({
+          where: { cobrancaId: 7 },
+          data: { status: 0 },
+        });
+
+      expect(prisma.pagamento.updateMany)
+        .toHaveBeenCalledWith({
+          where: { cobrancaId: 7 },
+          data: { status: 0 },
+        });
+
+      expect(prisma.cobranca.update)
+        .toHaveBeenCalledWith({
+          where: { id: 7 },
+          data: {
+            descricao: 'Taxa de dezembro',
+            competencia: new Date('2026-12-01'),
+            valor: 850,
+            vencimento: new Date('2026-12-10'),
+            situacao: 'PENDENTE',
+            status: 1,
+          },
+        });
     });
   });
 

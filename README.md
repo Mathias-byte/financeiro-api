@@ -58,7 +58,7 @@ Crie um arquivo .env utilizando o .env.example como referência.
 
 | Variável | Descrição |
 | --- | --- |
-| DATABASE_URL | URL de conexão com o banco Financeiro. |
+| DATABASE_URL | URL de conexão com o banco Financeiro. No servidor compartilhado da faculdade, acrescente `?connection_limit=5` ao final para limitar as conexões abertas. |
 | DATABASE_URL_DOCKER | URL do MySQL utilizado pelo Docker local. |
 | JWT_SECRET | Chave utilizada na validação dos tokens JWT. |
 | API_PREFIX | Prefixo das rotas da API. Deixe vazio (padrão), como no MS Moradores. |
@@ -384,8 +384,18 @@ inativos.
 A consulta individual por ID continua disponível
 conforme as permissões do usuário.
 
-A exclusão lógica de uma cobrança não remove nem
-desativa automaticamente os boletos e pagamentos relacionados.
+A exclusão lógica de uma cobrança também desativa
+(status = 0) o boleto e os pagamentos dela, que deixam de
+aparecer nas listagens e nos totais.
+
+O par imóvel + competência é único no banco. Ao cadastrar uma
+cobrança para um par cujo registro foi excluído, a cobrança
+excluída é reativada com os novos dados, sem o boleto e os
+pagamentos antigos. Se o registro estiver ativo, a API responde 409.
+
+O mesmo vale para o boleto: cada cobrança tem no máximo um. Um
+boleto excluído é reativado ao cadastrar outro para a mesma
+cobrança, e um boleto ativo gera 409.
 
 ### Situação da cobrança
 

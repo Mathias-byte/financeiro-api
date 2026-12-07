@@ -7,7 +7,10 @@ import {
   beforeEach,
   vi,
 } from 'vitest';
-import { NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { BoletoService } from './boleto.service';
 import type { PrismaService } from '../prisma/prisma.service';
 
@@ -19,7 +22,7 @@ describe('BoletoService', () => {
       findMany: vi.fn(),
       count: vi.fn(),
       findFirst: vi.fn(),
-      upsert: vi.fn(),
+      create: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
     },
@@ -358,6 +361,77 @@ describe('BoletoService', () => {
             include: {
               cobranca: true,
             },
+          }),
+        );
+    });
+  });
+  describe('Criação com exclusão lógica', () => {
+    it('deve criar o boleto quando a cobrança ainda não tem boleto', async () => {
+      prisma.boleto.findFirst.mockResolvedValue(null);
+      prisma.boleto.create.mockResolvedValue({ id: 1 });
+
+      await service.create({ cobrancaId: 5 });
+
+      expect(prisma.boleto.findFirst)
+        .toHaveBeenCalledWith({
+          where: { cobrancaId: 5 },
+        });
+
+      expect(prisma.boleto.create)
+        .toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              cobrancaId: 5,
+              status: 1,
+            }),
+          }),
+        );
+
+      expect(prisma.boleto.update)
+        .not.toHaveBeenCalled();
+    });
+
+    it('deve recusar com 409 quando a cobrança já tem boleto ativo', async () => {
+      prisma.boleto.findFirst.mockResolvedValue({
+        id: 1,
+        cobrancaId: 5,
+        status: 1,
+      });
+
+      await expect(service.create({ cobrancaId: 5 }))
+        .rejects
+        .toBeInstanceOf(ConflictException);
+
+      expect(prisma.boleto.create)
+        .not.toHaveBeenCalled();
+    });
+
+    it('deve reativar o boleto excluído com os novos dados', async () => {
+      prisma.boleto.findFirst.mockResolvedValue({
+        id: 1,
+        cobrancaId: 5,
+        status: 0,
+      });
+      prisma.boleto.update.mockResolvedValue({ id: 1 });
+
+      await service.create({
+        cobrancaId: 5,
+        linhaDigitavel: 'NOVA-LINHA',
+      });
+
+      expect(prisma.boleto.create)
+        .not.toHaveBeenCalled();
+
+      expect(prisma.boleto.update)
+        .toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: 1 },
+            data: expect.objectContaining({
+              codigoBarras: null,
+              linhaDigitavel: 'NOVA-LINHA',
+              urlPdf: null,
+              status: 1,
+            }),
           }),
         );
     });

@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateBoletoDto, UpdateBoletoDto } from './boleto.dto';
@@ -7,7 +11,35 @@ import { CreateBoletoDto, UpdateBoletoDto } from './boleto.dto';
 export class BoletoService {
   constructor(private readonly prisma: PrismaService) {}
 
-  create(dto: CreateBoletoDto) {
+  async create(dto: CreateBoletoDto) {
+    const existente = await this.prisma.boleto.findFirst({
+      where: { cobrancaId: dto.cobrancaId }
+    });
+
+    if (existente && existente.status !== 0) {
+      throw new ConflictException(
+        'Esta cobrança já possui boleto.'
+      );
+    }
+
+    if (existente) {
+      // A cobrança só pode ter um boleto no banco, e a exclusão é lógica
+      // (status = 0). O boleto excluído é reativado com os novos dados.
+      return this.prisma.boleto.update({
+        where: { id: existente.id },
+        data: {
+          codigoBarras: dto.codigoBarras ?? null,
+          linhaDigitavel: dto.linhaDigitavel ?? null,
+          urlPdf: dto.urlPdf ?? null,
+          dataEmissao: new Date(),
+          status: dto.status ?? 1
+        },
+        include: {
+          cobranca: true
+        }
+      });
+    }
+
     return this.prisma.boleto.create({
       data: {
         ...dto,
