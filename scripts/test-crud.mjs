@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 
 const base = (
   process.env.API_URL ||
-  'http://localhost:7523/condominio/financeiro'
+  'http://localhost:7524'
 ).replace(/\/+$/, '');
 
 const apiUrl = new URL(base);

@@ -52,7 +52,7 @@ pipeline {
                                 > .env
                         
                             test -s .env || { echo "ERRO: .env vazio."; exit 1; }
-                            for key in DATABASE_URL JWT_SECRET PORT API_PREFIX; do
+                            for key in DATABASE_URL JWT_SECRET PORT; do
                                 if ! grep -Eq "^${key}=.*[^[:space:]\\\"']" .env; then
                                     echo "ERRO: Variavel obrigatoria ausente ou vazia: $key"
                                     exit 1
@@ -64,9 +64,11 @@ pipeline {
                                 exit 1
                             fi
 
-                            if ! grep -Eq '^API_PREFIX=(condominio/financeiro|"condominio/financeiro")$' .env; then
-                             echo "ERRO: API_PREFIX deve ser condominio/financeiro."
-                            exit 1
+                            # Como no MS Moradores: a API responde na raiz (sem prefixo). O prefixo /financeiro
+                            # e o caminho /condominio ficam por conta do gateway e do proxy da faculdade.
+                            if grep -Eq "^API_PREFIX=.*[^[:space:]\\\"']" .env; then
+                                echo "ERRO: API_PREFIX deve ficar vazio (ou ausente) no Infisical."
+                                exit 1
                             fi
 
                             echo "Variáveis carregadas:"

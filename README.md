@@ -61,14 +61,14 @@ Crie um arquivo .env utilizando o .env.example como referência.
 | DATABASE_URL | URL de conexão com o banco Financeiro. |
 | DATABASE_URL_DOCKER | URL do MySQL utilizado pelo Docker local. |
 | JWT_SECRET | Chave utilizada na validação dos tokens JWT. |
-| API_PREFIX | Prefixo das rotas da API. |
+| API_PREFIX | Prefixo das rotas da API. Deixe vazio (padrão), como no MS Moradores. |
 | PORT | Porta de execução da aplicação. |
 | SWAGGER_ENABLED | Habilita ou desabilita o Swagger. |
 
 Configuração não sensível:
 
 ```env
-API_PREFIX=condominio/financeiro
+API_PREFIX=
 PORT=7523
 SWAGGER_ENABLED=false
 ```
@@ -77,8 +77,8 @@ As credenciais devem ser configuradas no ambiente correspondente.
 
 O arquivo .env não deve ser enviado ao GitHub.
 
-No servidor, DATABASE_URL, JWT_SECRET, PORT e API_PREFIX
-devem ser fornecidos pelo Infisical.
+No servidor, DATABASE_URL, JWT_SECRET e PORT
+devem ser fornecidos pelo Infisical. O API_PREFIX fica vazio ou ausente.
 
 O JWT_SECRET deve ser compatível com o utilizado pelo
 módulo Moradores e pelo gateway.
@@ -161,15 +161,15 @@ banco de desenvolvimento.
 
 ## Endpoints
 
-Considerando API_PREFIX=condominio/financeiro:
+Com API_PREFIX vazio (padrão; o gateway acrescenta o prefixo `/financeiro` por fora):
 
 | Recurso | Rota |
 | --- | --- |
-| Cobranças | /condominio/financeiro/cobrancas |
-| Boletos | /condominio/financeiro/boletos |
-| Pagamentos | /condominio/financeiro/pagamentos |
-| Receitas | /condominio/financeiro/receitas |
-| Despesas | /condominio/financeiro/despesas |
+| Cobranças | /cobrancas |
+| Boletos | /boletos |
+| Pagamentos | /pagamentos |
+| Receitas | /receitas |
+| Despesas | /despesas |
 | Healthcheck | /health |
 
 Os recursos financeiros possuem as seguintes operações:
@@ -260,7 +260,7 @@ retorna HTTP 404.
 Exemplo de paginação:
 
 ```http
-GET /condominio/financeiro/cobrancas?page=1&limit=20
+GET /cobrancas?page=1&limit=20
 ```
 
 O limite máximo por página é 500 registros.
@@ -290,19 +290,19 @@ registros ativos com status igual a 1.
 Para consultar registros ativos:
 
 ```http
-GET /condominio/financeiro/cobrancas?status=1
+GET /cobrancas?status=1
 ```
 
 Para consultar registros inativos:
 
 ```http
-GET /condominio/financeiro/cobrancas?status=0
+GET /cobrancas?status=0
 ```
 
 Para consultar cobranças vencidas:
 
 ```http
-GET /condominio/financeiro/cobrancas?situacao=VENCIDO
+GET /cobrancas?situacao=VENCIDO
 ```
 
 Para moradores, o escopo de imóveis é determinado
@@ -310,7 +310,7 @@ exclusivamente pelo JWT.
 
 ## Exemplo de cadastro de cobrança
 
-POST /condominio/financeiro/cobrancas
+POST /cobrancas
 
 ```json
 {
@@ -328,7 +328,7 @@ Utilize os IDs retornados pela API nas operações seguintes.
 
 ## Exemplo de cadastro de pagamento
 
-POST /condominio/financeiro/pagamentos
+POST /pagamentos
 
 ```json
 {
@@ -593,13 +593,12 @@ Variáveis obrigatórias:
 
 - DATABASE_URL
 - JWT_SECRET
-- API_PREFIX
 - PORT
 
 Configuração esperada:
 
 ```env
-API_PREFIX=condominio/financeiro
+API_PREFIX=
 PORT=7523
 SWAGGER_ENABLED=false
 ```
@@ -635,9 +634,8 @@ GET /health
 
 A porta interna prevista é 7523.
 
-O gateway deve consultar a rota /health do serviço,
-sem adicionar o prefixo condominio/financeiro
-ao endereço interno do healthcheck.
+O gateway cadastra o Financeiro com destino http://<IP-INTERNO>:7523
+(sem caminho), igual ao MS Moradores, e consulta /health.
 
 ### Pendências de infraestrutura
 
@@ -866,7 +864,7 @@ O resultado esperado é HTTP 200.
 #### 6. Configurar as variáveis temporárias
 
 ```cmd
-set "API_URL=http://127.0.0.1:7524/condominio/financeiro"
+set "API_URL=http://127.0.0.1:7524"
 ```
 
 ```cmd
