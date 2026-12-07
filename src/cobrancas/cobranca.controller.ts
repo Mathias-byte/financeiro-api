@@ -44,9 +44,9 @@ export class CobrancaController {
       query.pageSize ?? query.limit,
       query.status,
       query.situacao,
-      user.role === 'SINDICO' ? query.imovelId : undefined,
+      user.usuarioPerfil === 'SINDICO' ? query.imovelId : undefined,
       query.busca,
-      user.role === 'MORADOR'
+      user.usuarioPerfil === 'MORADOR'
         ? (user.imovelIds ?? [])
         : undefined,
     );
@@ -63,7 +63,7 @@ export class CobrancaController {
 
     return this.service.findOne(
       id,
-      user.role === 'MORADOR'
+      user.usuarioPerfil === 'MORADOR'
         ? (user.imovelIds ?? [])
         : undefined,
     );

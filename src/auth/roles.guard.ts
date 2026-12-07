@@ -38,7 +38,7 @@ export class RolesGuard implements CanActivate {
     const request = context.switchToHttp().getRequest();
     const user = request.user as JwtPayload | undefined;
 
-    if (!user || !roles.includes(user.role)) {
+    if (!user || !roles.includes(user.usuarioPerfil)) {
       throw new ForbiddenException('Acesso não permitido.');
     }
 

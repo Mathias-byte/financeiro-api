@@ -1,10 +1,10 @@
-
 import 'reflect-metadata';
 import {
   describe,
   it,
   expect,
   beforeEach,
+  afterEach,
   vi,
 } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
@@ -15,12 +15,15 @@ describe('CobrancaService', () => {
   let service: CobrancaService;
 
   const prisma = {
+  $transaction: vi.fn(),
     cobranca: {
       findMany: vi.fn(),
       count: vi.fn(),
       findFirst: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
       delete: vi.fn(),
     },
   };
@@ -28,12 +31,23 @@ describe('CobrancaService', () => {
   beforeEach(() => {
     vi.resetAllMocks();
 
+    prisma.$transaction.mockImplementation(
+    async callback => callback(prisma),
+);
+
     prisma.cobranca.findMany.mockResolvedValue([]);
     prisma.cobranca.count.mockResolvedValue(0);
+    prisma.cobranca.updateMany.mockResolvedValue({
+      count: 0,
+    });
 
     service = new CobrancaService(
       prisma as unknown as PrismaService,
     );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   describe('Escopo do morador', () => {
@@ -284,6 +298,250 @@ describe('CobrancaService', () => {
             },
           }),
         );
+    });
+  });
+
+  describe('Atualização automática de vencimentos', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(
+        new Date('2026-12-06T15:00:00.000Z'),
+      );
+    });
+
+    const hoje = new Date(
+      '2026-12-06T00:00:00.000Z',
+    );
+
+    it('deve atualizar cobranças pendentes com vencimento anterior ao dia atual', async () => {
+      await service.findAll(1, 20);
+
+      expect(prisma.cobranca.updateMany)
+        .toHaveBeenNthCalledWith(1, {
+          where: {
+            AND: [
+              { imovelId: undefined },
+              {
+                status: 1,
+                situacao: 'PENDENTE',
+                vencimento: {
+                  lt: hoje,
+                },
+              },
+            ],
+          },
+          data: {
+            situacao: 'VENCIDO',
+          },
+        });
+    });
+
+    it('deve solicitar atualização apenas de cobranças ativas e pendentes para VENCIDO', async () => {
+      await service.findAll(1, 20);
+
+      expect(prisma.cobranca.updateMany)
+        .toHaveBeenNthCalledWith(1,
+          expect.objectContaining({
+            where: {
+              AND: [
+                expect.any(Object),
+                {
+                  status: 1,
+                  situacao: 'PENDENTE',
+                  vencimento: {
+                    lt: hoje,
+                  },
+                },
+              ],
+            },
+          }),
+        );
+    });
+
+    it('deve retornar cobranças prorrogadas para PENDENTE', async () => {
+      await service.findAll(1, 20);
+
+      expect(prisma.cobranca.updateMany)
+        .toHaveBeenNthCalledWith(2, {
+          where: {
+            AND: [
+              { imovelId: undefined },
+              {
+                status: 1,
+                situacao: 'VENCIDO',
+                vencimento: {
+                  gte: hoje,
+                },
+              },
+            ],
+          },
+          data: {
+            situacao: 'PENDENTE',
+          },
+        });
+    });
+
+    it('deve restringir a atualização aos imóveis autorizados', async () => {
+      await service.findAll(
+        1,
+        20,
+        undefined,
+        undefined,
+        999,
+        undefined,
+        [1, 2],
+      );
+
+      for (const [argumento] of
+        prisma.cobranca.updateMany.mock.calls) {
+        expect(argumento.where.AND[0]).toEqual({
+          imovelId: { in: [1, 2] },
+        });
+      }
+
+      expect(prisma.cobranca.updateMany)
+        .toHaveBeenCalledTimes(2);
+    });
+
+    it('deve preservar o escopo vazio do morador durante a atualização', async () => {
+      await service.findAll(
+        1,
+        20,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        [],
+      );
+
+      for (const [argumento] of
+        prisma.cobranca.updateMany.mock.calls) {
+        expect(argumento.where.AND[0]).toEqual({
+          imovelId: { in: [] },
+        });
+      }
+
+      expect(prisma.cobranca.updateMany)
+        .toHaveBeenCalledTimes(2);
+    });
+
+    it('deve atualizar a cobrança individual dentro do escopo autorizado', async () => {
+      prisma.cobranca.findFirst.mockResolvedValue({
+        id: 10,
+        imovelId: 1,
+        situacao: 'VENCIDO',
+      });
+
+      await service.findOne(10, [1]);
+
+      for (const [argumento] of
+        prisma.cobranca.updateMany.mock.calls) {
+        expect(argumento.where.AND[0]).toEqual({
+          id: 10,
+          imovelId: { in: [1] },
+        });
+      }
+
+      expect(prisma.cobranca.updateMany)
+        .toHaveBeenCalledTimes(2);
+    });
+
+    it('deve atualizar os vencimentos antes de listar e contar cobranças vencidas', async () => {
+      await service.findAll(
+        1,
+        20,
+        1,
+        'VENCIDO',
+      );
+
+      const ordemAtualizacao =
+        prisma.cobranca.updateMany.mock
+          .invocationCallOrder[1];
+
+      const ordemListagem =
+        prisma.cobranca.findMany.mock
+          .invocationCallOrder[0];
+
+      const ordemContagem =
+        prisma.cobranca.count.mock
+          .invocationCallOrder[0];
+
+      expect(ordemAtualizacao)
+        .toBeLessThan(ordemListagem);
+
+      expect(ordemAtualizacao)
+        .toBeLessThan(ordemContagem);
+
+      expect(prisma.cobranca.findMany)
+        .toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({
+              situacao: 'VENCIDO',
+              status: 1,
+            }),
+          }),
+        );
+
+      expect(prisma.cobranca.count)
+        .toHaveBeenCalledWith({
+          where: expect.objectContaining({
+            situacao: 'VENCIDO',
+            status: 1,
+          }),
+        });
+    });
+  });
+    describe('Atualização imediata de vencimentos', () => {
+    it('deve retornar cobrança vencida imediatamente após criar', async () => {
+      const dto = {
+        imovelId: 1,
+        competencia: '2020-01-01',
+        vencimento: '2020-01-10',
+        valor: 500,
+        status: 1,
+      };
+
+      prisma.cobranca.create.mockResolvedValue({
+        id: 10,
+      });
+
+      prisma.cobranca.findUniqueOrThrow.mockResolvedValue({
+        id: 10,
+        situacao: 'VENCIDO',
+      });
+
+      const resultado = await service.create(dto);
+
+      expect(prisma.$transaction)
+        .toHaveBeenCalledTimes(1);
+
+      expect(prisma.cobranca.updateMany)
+        .toHaveBeenCalledTimes(2);
+
+      expect(resultado.situacao).toBe('VENCIDO');
+    });
+
+    it('deve retornar cobrança prorrogada imediatamente após atualizar', async () => {
+      prisma.cobranca.update.mockResolvedValue({
+        id: 10,
+      });
+
+      prisma.cobranca.findUniqueOrThrow.mockResolvedValue({
+        id: 10,
+        situacao: 'PENDENTE',
+      });
+
+      const resultado = await service.update(10, {
+        vencimento: '2099-01-10',
+      });
+
+      expect(prisma.$transaction)
+        .toHaveBeenCalledTimes(1);
+
+      expect(prisma.cobranca.updateMany)
+        .toHaveBeenCalledTimes(2);
+
+      expect(resultado.situacao).toBe('PENDENTE');
     });
   });
 });

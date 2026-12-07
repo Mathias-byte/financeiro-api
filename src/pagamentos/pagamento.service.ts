@@ -1,4 +1,10 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { estaVencida } from '../common/vencimento.util';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ConflictException
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreatePagamentoDto, UpdatePagamentoDto } from './pagamento.dto';
@@ -6,6 +12,100 @@ import { CreatePagamentoDto, UpdatePagamentoDto } from './pagamento.dto';
 @Injectable()
 export class PagamentoService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private async executarTransacao<T>(
+    operacao: (tx: Prisma.TransactionClient) => Promise<T>
+  ): Promise<T> {
+    for (let tentativa = 0; tentativa < 3; tentativa++) {
+      try {
+        return await this.prisma.$transaction(operacao, {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable
+        });
+      } catch (erro) {
+        if (
+          erro instanceof Prisma.PrismaClientKnownRequestError &&
+          erro.code === 'P2034'
+        ) {
+          if (tentativa === 2) {
+            throw new ConflictException(
+              'Conflito entre operações simultâneas. Tente novamente.'
+            );
+          }
+
+          continue;
+        }
+
+        throw erro;
+      }
+    }
+
+    throw new ConflictException(
+      'Não foi possível concluir a operação.'
+    );
+  }
+
+  private async validarCobranca(
+    tx: Prisma.TransactionClient,
+    cobrancaId: number
+  ) {
+    const cobranca = await tx.cobranca.findUnique({
+      where: { id: cobrancaId }
+    });
+
+    if (!cobranca) {
+      throw new BadRequestException(
+        'A cobrança informada não existe.'
+      );
+    }
+
+    if (cobranca.situacao === 'CANCELADO') {
+      throw new BadRequestException(
+        'Não é permitido registrar pagamentos em cobranças canceladas.'
+      );
+    }
+
+    return cobranca;
+  }
+
+  private async validarValorPagamento(
+    tx: Prisma.TransactionClient,
+    cobrancaId: number,
+    valorCobranca: Prisma.Decimal,
+    valorPagamento: Prisma.Decimal | number,
+    status: number | null,
+    pagamentoId?: number
+  ) {
+    if (status !== 1) {
+      return;
+    }
+
+    const pagamentos = await tx.pagamento.findMany({
+      where: {
+        cobrancaId,
+        status: 1,
+        ...(pagamentoId !== undefined
+          ? { id: { not: pagamentoId } }
+          : {})
+      },
+      select: {
+        valorPago: true
+      }
+    });
+
+    const totalPago = pagamentos.reduce(
+      (total, pagamento) =>
+        total.plus(pagamento.valorPago),
+      new Prisma.Decimal(0)
+    );
+
+    const novoTotal = totalPago.plus(valorPagamento);
+
+    if (novoTotal.greaterThan(valorCobranca)) {
+      throw new BadRequestException(
+        'O pagamento ultrapassa o valor devido da cobrança.'
+      );
+    }
+  }
 
   private async recalcularCobranca(
     tx: Prisma.TransactionClient,
@@ -31,17 +131,15 @@ export class PagamentoService {
 
     const totalPago = pagamentos.reduce(
       (total, pagamento) =>
-        total + Number(pagamento.valorPago),
-      0
+        total.plus(pagamento.valorPago),
+      new Prisma.Decimal(0)
     );
-
-    const valorCobranca = Number(cobranca.valor);
 
     let situacao: Prisma.CobrancaUpdateInput['situacao'];
 
-    if (totalPago >= valorCobranca) {
+    if (totalPago.greaterThanOrEqualTo(cobranca.valor)) {
       situacao = 'PAGO';
-    } else if (new Date(cobranca.vencimento) < new Date()) {
+    } else if (estaVencida(cobranca.vencimento)) {
       situacao = 'VENCIDO';
     } else {
       situacao = 'PENDENTE';
@@ -54,20 +152,37 @@ export class PagamentoService {
   }
 
   async create(dto: CreatePagamentoDto) {
-    return this.prisma.$transaction(async (tx) => {
+    return this.executarTransacao(async (tx) => {
+      const cobranca = await this.validarCobranca(
+        tx,
+        dto.cobrancaId
+      );
+
+      const status = dto.status ?? 1;
+
+      await this.validarValorPagamento(
+        tx,
+        dto.cobrancaId,
+        cobranca.valor,
+        dto.valorPago,
+        status
+      );
+
       const pagamento = await tx.pagamento.create({
         data: {
           ...dto,
-          ...(dto.dataPagamento !== undefined
-            ? { dataPagamento: new Date(dto.dataPagamento) }
-            : {})
+          status,
+          dataPagamento: new Date(dto.dataPagamento)
         } as Prisma.PagamentoUncheckedCreateInput,
         include: {
           cobranca: true
         }
       });
 
-      await this.recalcularCobranca(tx, pagamento.cobrancaId);
+      await this.recalcularCobranca(
+        tx,
+        pagamento.cobrancaId
+      );
 
       return tx.pagamento.findUnique({
         where: { id: pagamento.id },
@@ -91,7 +206,7 @@ export class PagamentoService {
     const termo = busca?.trim();
 
     const where: Prisma.PagamentoWhereInput = {
-      status,
+      status: status ?? 1,
       formaPagamento,
       cobrancaId,
       ...(imovelIds !== undefined
@@ -165,28 +280,57 @@ export class PagamentoService {
     });
 
     if (!item) {
-      throw new NotFoundException('Registro não encontrado.');
+      throw new NotFoundException(
+        'Registro não encontrado.'
+      );
     }
 
     return item;
   }
 
   async update(id: number, dto: UpdatePagamentoDto) {
-    return this.prisma.$transaction(async (tx) => {
+    return this.executarTransacao(async (tx) => {
       const pagamentoAtual = await tx.pagamento.findUnique({
         where: { id }
       });
 
       if (!pagamentoAtual) {
-        throw new NotFoundException('Registro não encontrado.');
+        throw new NotFoundException(
+          'Registro não encontrado.'
+        );
       }
+
+      const cobrancaDestinoId =
+        dto.cobrancaId ?? pagamentoAtual.cobrancaId;
+
+      const valorPagamento =
+        dto.valorPago ?? pagamentoAtual.valorPago;
+
+      const statusPagamento =
+        dto.status ?? pagamentoAtual.status;
+
+      const cobranca = await this.validarCobranca(
+        tx,
+        cobrancaDestinoId
+      );
+
+      await this.validarValorPagamento(
+        tx,
+        cobrancaDestinoId,
+        cobranca.valor,
+        valorPagamento,
+        statusPagamento,
+        id
+      );
 
       const pagamento = await tx.pagamento.update({
         where: { id },
         data: {
           ...dto,
           ...(dto.dataPagamento !== undefined
-            ? { dataPagamento: new Date(dto.dataPagamento) }
+            ? {
+                dataPagamento: new Date(dto.dataPagamento)
+              }
             : {})
         } as Prisma.PagamentoUncheckedUpdateInput,
         include: {
@@ -199,7 +343,10 @@ export class PagamentoService {
         pagamentoAtual.cobrancaId
       );
 
-      if (pagamento.cobrancaId !== pagamentoAtual.cobrancaId) {
+      if (
+        pagamento.cobrancaId !==
+        pagamentoAtual.cobrancaId
+      ) {
         await this.recalcularCobranca(
           tx,
           pagamento.cobrancaId
@@ -216,13 +363,15 @@ export class PagamentoService {
   }
 
   async remove(id: number) {
-    return this.prisma.$transaction(async (tx) => {
+    return this.executarTransacao(async (tx) => {
       const pagamentoAtual = await tx.pagamento.findUnique({
         where: { id }
       });
 
       if (!pagamentoAtual) {
-        throw new NotFoundException('Registro não encontrado.');
+        throw new NotFoundException(
+          'Registro não encontrado.'
+        );
       }
 
       const pagamento = await tx.pagamento.update({

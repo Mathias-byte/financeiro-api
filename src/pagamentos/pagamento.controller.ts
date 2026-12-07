@@ -44,10 +44,10 @@ export class PagamentoController {
       query.pageSize ?? query.limit,
       query.status,
       query.formaPagamento,
-      user.role === 'SINDICO' ? query.imovelId : undefined,
+      user.usuarioPerfil === 'SINDICO' ? query.imovelId : undefined,
       query.cobrancaId,
       query.busca,
-      user.role === 'MORADOR'
+      user.usuarioPerfil === 'MORADOR'
         ? (user.imovelIds ?? [])
         : undefined,
     );
@@ -64,7 +64,7 @@ export class PagamentoController {
 
     return this.service.findOne(
       id,
-      user.role === 'MORADOR'
+      user.usuarioPerfil === 'MORADOR'
         ? (user.imovelIds ?? [])
         : undefined,
     );

@@ -2,21 +2,80 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCobrancaDto, UpdateCobrancaDto } from './cobranca.dto';
+import { inicioDiaAtual } from '../common/vencimento.util';
 
 @Injectable()
 export class CobrancaService {
   constructor(private readonly prisma: PrismaService) {}
 
-  create(dto: CreateCobrancaDto) {
-    return this.prisma.cobranca.create({
-      data: {
-        ...dto,
-        competencia: new Date(dto.competencia),
-        vencimento: new Date(dto.vencimento)
+  private async atualizarCobrancasVencidas(
+    filtro: Prisma.CobrancaWhereInput = {},
+    banco: Prisma.TransactionClient = this.prisma
+  ) {
+    const hoje = inicioDiaAtual();
+
+    await banco.cobranca.updateMany({
+      where: {
+        AND: [
+          filtro,
+          {
+            status: 1,
+            situacao: 'PENDENTE',
+            vencimento: {
+              lt: hoje
+            }
+          }
+        ]
       },
-      include: {
-        boleto: true
+      data: {
+        situacao: 'VENCIDO'
       }
+    });
+
+    await banco.cobranca.updateMany({
+      where: {
+        AND: [
+          filtro,
+          {
+            status: 1,
+            situacao: 'VENCIDO',
+            vencimento: {
+              gte: hoje
+            }
+          }
+        ]
+      },
+      data: {
+        situacao: 'PENDENTE'
+      }
+    });
+  }
+
+  async create(dto: CreateCobrancaDto) {
+    return this.prisma.$transaction(async tx => {
+      const item = await tx.cobranca.create({
+        data: {
+          ...dto,
+          status: dto.status ?? 1,
+          competencia: new Date(dto.competencia),
+          vencimento: new Date(dto.vencimento)
+        },
+        include: {
+          boleto: true
+        }
+      });
+
+      await this.atualizarCobrancasVencidas(
+        { id: item.id },
+        tx
+      );
+
+      return tx.cobranca.findUniqueOrThrow({
+        where: { id: item.id },
+        include: {
+          boleto: true
+        }
+      });
     });
   }
 
@@ -31,8 +90,15 @@ export class CobrancaService {
   ) {
     const termo = busca?.trim();
 
+    await this.atualizarCobrancasVencidas({
+      imovelId:
+        imovelIds !== undefined
+          ? { in: imovelIds }
+          : imovelId
+    });
+
     const where: Prisma.CobrancaWhereInput = {
-      status,
+      status: status ?? 1,
       situacao,
       imovelId:
         imovelIds !== undefined
@@ -64,6 +130,13 @@ export class CobrancaService {
   }
 
   async findOne(id: number, imovelIds?: number[]) {
+    await this.atualizarCobrancasVencidas({
+      id,
+      ...(imovelIds !== undefined
+        ? { imovelId: { in: imovelIds } }
+        : {})
+    });
+
     const item = await this.prisma.cobranca.findFirst({
       where: {
         id,
@@ -83,21 +156,32 @@ export class CobrancaService {
     return item;
   }
 
-  update(id: number, dto: UpdateCobrancaDto) {
-    return this.prisma.cobranca.update({
-      where: { id },
-      data: {
-        ...dto,
-        ...(dto.competencia !== undefined
-          ? { competencia: new Date(dto.competencia) }
-          : {}),
-        ...(dto.vencimento !== undefined
-          ? { vencimento: new Date(dto.vencimento) }
-          : {})
-      } as Prisma.CobrancaUncheckedUpdateInput,
-      include: {
-        boleto: true
-      }
+  async update(id: number, dto: UpdateCobrancaDto) {
+    return this.prisma.$transaction(async tx => {
+      await tx.cobranca.update({
+        where: { id },
+        data: {
+          ...dto,
+          ...(dto.competencia !== undefined
+            ? { competencia: new Date(dto.competencia) }
+            : {}),
+          ...(dto.vencimento !== undefined
+            ? { vencimento: new Date(dto.vencimento) }
+            : {})
+        } as Prisma.CobrancaUncheckedUpdateInput
+      });
+
+      await this.atualizarCobrancasVencidas(
+        { id },
+        tx
+      );
+
+      return tx.cobranca.findUniqueOrThrow({
+        where: { id },
+        include: {
+          boleto: true
+        }
+      });
     });
   }
 

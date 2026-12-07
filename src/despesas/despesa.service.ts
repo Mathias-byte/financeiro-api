@@ -1,4 +1,3 @@
-
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -12,6 +11,7 @@ export class DespesaService {
     return this.prisma.despesa.create({
       data: {
         ...dto,
+        status: dto.status ?? 1,
         ...(dto.data !== undefined
           ? { data: new Date(dto.data) }
           : {})
@@ -29,7 +29,7 @@ export class DespesaService {
     const termo = busca?.trim();
 
     const where: Prisma.DespesaWhereInput = {
-      status,
+      status: status ?? 1,
       categoria,
       ...(termo
         ? {

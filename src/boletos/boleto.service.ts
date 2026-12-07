@@ -8,13 +8,10 @@ export class BoletoService {
   constructor(private readonly prisma: PrismaService) {}
 
   create(dto: CreateBoletoDto) {
-    return this.prisma.boleto.upsert({
-      where: {
-        cobrancaId: dto.cobrancaId
-      },
-      update: {},
-      create: {
-        ...dto
+    return this.prisma.boleto.create({
+      data: {
+        ...dto,
+        status: dto.status ?? 1
       } as Prisma.BoletoUncheckedCreateInput,
       include: {
         cobranca: true
@@ -34,7 +31,7 @@ export class BoletoService {
     const termo = busca?.trim();
 
     const where: Prisma.BoletoWhereInput = {
-      status,
+      status: status ?? 1,
       cobrancaId,
       ...(imovelIds !== undefined
         ? {

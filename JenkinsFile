@@ -52,13 +52,23 @@ pipeline {
                                 > .env
                         
                             test -s .env || { echo "ERRO: .env vazio."; exit 1; }
-                            for key in DATABASE_URL JWT_SECRET PORT; do
-                                if ! grep -q "^${key}=." .env; then
+                            for key in DATABASE_URL JWT_SECRET PORT API_PREFIX; do
+                                if ! grep -Eq "^${key}=.*[^[:space:]\\\"']" .env; then
                                     echo "ERRO: Variavel obrigatoria ausente ou vazia: $key"
-                                     exit 1
+                                    exit 1
                                 fi
                             done
                         
+                            if ! grep -Eq '^PORT=(7523|"7523")$' .env; then
+                                 echo "ERRO: PORT deve ser 7523."
+                                exit 1
+                            fi
+
+                            if ! grep -Eq '^API_PREFIX=(condominio/financeiro|"condominio/financeiro")$' .env; then
+                             echo "ERRO: API_PREFIX deve ser condominio/financeiro."
+                            exit 1
+                            fi
+
                             echo "Variáveis carregadas:"
                             cut -d= -f1 .env
                         '''

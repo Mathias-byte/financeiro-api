@@ -1,4 +1,3 @@
-
 import 'reflect-metadata';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
@@ -60,7 +59,13 @@ describe('RolesGuard', () => {
 
   it('deve permitir acesso ao síndico', () => {
     const context = criarContexto(
-      { role: 'SINDICO' },
+      {
+        usuarioPerfil: 'SINDICO',
+        role: 'SINDICO',
+        usuarioId: 10,
+        moradorId: null,
+        imovelIds: [],
+      },
       ['SINDICO'],
     );
 
@@ -70,7 +75,10 @@ describe('RolesGuard', () => {
   it('deve permitir acesso ao morador autorizado', () => {
     const context = criarContexto(
       {
+        usuarioPerfil: 'MORADOR',
         role: 'MORADOR',
+        usuarioId: 20,
+        moradorId: 30,
         imovelIds: [1],
       },
       ['SINDICO', 'MORADOR'],
@@ -82,7 +90,10 @@ describe('RolesGuard', () => {
   it('deve bloquear morador em rota exclusiva do síndico', () => {
     const context = criarContexto(
       {
+        usuarioPerfil: 'MORADOR',
         role: 'MORADOR',
+        usuarioId: 20,
+        moradorId: 30,
         imovelIds: [1],
       },
       ['SINDICO'],
@@ -104,7 +115,11 @@ describe('RolesGuard', () => {
 
   it('deve permitir síndico quando não há perfil explícito', () => {
     const context = criarContexto({
+      usuarioPerfil: 'SINDICO',
       role: 'SINDICO',
+      usuarioId: 10,
+      moradorId: null,
+      imovelIds: [],
     });
 
     expect(guard.canActivate(context)).toBe(true);
@@ -112,9 +127,28 @@ describe('RolesGuard', () => {
 
   it('deve bloquear morador quando não há perfil explícito', () => {
     const context = criarContexto({
+      usuarioPerfil: 'MORADOR',
       role: 'MORADOR',
+      usuarioId: 20,
+      moradorId: 30,
       imovelIds: [1],
     });
+
+    expect(() => guard.canActivate(context))
+      .toThrow(ForbiddenException);
+  });
+
+  it('deve utilizar usuarioPerfil na verificação de permissões', () => {
+    const context = criarContexto(
+      {
+        usuarioPerfil: 'MORADOR',
+        role: 'SINDICO',
+        usuarioId: 20,
+        moradorId: 30,
+        imovelIds: [1],
+      },
+      ['SINDICO'],
+    );
 
     expect(() => guard.canActivate(context))
       .toThrow(ForbiddenException);

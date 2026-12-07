@@ -51,7 +51,7 @@ export class JwtAuthGuard implements CanActivate {
         algorithms: ['HS256'],
       });
 
-      if (typeof payload !== 'object') {
+      if (typeof payload !== 'object' || payload === null) {
         throw new Error('Payload inválido.');
       }
 
@@ -62,14 +62,26 @@ export class JwtAuthGuard implements CanActivate {
         throw new Error('Expiração inválida.');
       }
 
+      const usuarioPerfil =
+        payload.usuarioPerfil !== undefined
+          ? payload.usuarioPerfil
+          : payload.role;
+
       if (
-        payload.role !== 'SINDICO' &&
-        payload.role !== 'MORADOR'
+        usuarioPerfil !== 'SINDICO' &&
+        usuarioPerfil !== 'MORADOR'
       ) {
         throw new Error('Perfil inválido.');
       }
 
-      if (payload.role === 'MORADOR') {
+      if (
+        payload.role !== undefined &&
+        payload.role !== usuarioPerfil
+      ) {
+        throw new Error('Perfis conflitantes.');
+      }
+
+      if (usuarioPerfil === 'MORADOR') {
         if (
           !Array.isArray(payload.imovelIds) ||
           !payload.imovelIds.every(
@@ -84,7 +96,11 @@ export class JwtAuthGuard implements CanActivate {
         }
       }
 
-      request.user = payload;
+      request.user = {
+        ...payload,
+        usuarioPerfil,
+        role: usuarioPerfil,
+      };
 
       return true;
     } catch {

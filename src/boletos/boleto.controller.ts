@@ -43,10 +43,10 @@ export class BoletoController {
       query.page,
       query.pageSize ?? query.limit,
       query.status,
-      user.role === 'SINDICO' ? query.imovelId : undefined,
+      user.usuarioPerfil === 'SINDICO' ? query.imovelId : undefined,
       query.cobrancaId,
       query.busca,
-      user.role === 'MORADOR'
+      user.usuarioPerfil === 'MORADOR'
         ? (user.imovelIds ?? [])
         : undefined,
     );
@@ -63,7 +63,7 @@ export class BoletoController {
 
     return this.service.findOne(
       id,
-      user.role === 'MORADOR'
+      user.usuarioPerfil === 'MORADOR'
         ? (user.imovelIds ?? [])
         : undefined,
     );
