@@ -1,5 +1,5 @@
 -- CreateTable
-USE `20262M_prj5_condominio_financeiro`;
+USE `20262m_prj5_condominio_financeiro`;
 CREATE TABLE `cobranca` (
     `cobranca_id` INTEGER UNSIGNED NOT NULL AUTO_INCREMENT,
     `imovel_id` INTEGER UNSIGNED NOT NULL,

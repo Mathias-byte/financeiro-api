@@ -614,7 +614,7 @@ do banco de dados Financeiro.
 O nome do banco previsto no projeto é:
 
 ```text
-20262M_prj5_condominio_financeiro
+20262m_prj5_condominio_financeiro
 ```
 
 O nome exato deve ser confirmado no servidor,
