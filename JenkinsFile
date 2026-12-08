@@ -59,8 +59,10 @@ pipeline {
                                 fi
                             done
                         
-                            if ! grep -Eq '^PORT=(7523|"7523")$' .env; then
-                                 echo "ERRO: PORT deve ser 7523."
+                           PORT_VALUE=$(grep '^PORT=' .env | cut -d= -f2- | tr -d "'\\"" | tr -d '[:space:]')
+
+                            if [ "$PORT_VALUE" != "7523" ]; then
+                                echo "ERRO: PORT deve ser 7523."
                                 exit 1
                             fi
 
