@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -10,9 +11,9 @@ pipeline {
     environment {
         APP_NAME = 'financeiro-api'
 
-        INFISICAL_PROJECT_ID = 'b9ba187d-63bb-4103-9a06-fb862e717483'  // projeto "Financeiro" (não é segredo)
-        INFISICAL_ENV        = 'dev'                  // ambiente do Infisical (slug: dev/prod)
-        INFISICAL_PATH       = '/'                    // pasta dos segredos dentro do ambiente
+        INFISICAL_PROJECT_ID = 'b9ba187d-63bb-4103-9a06-fb862e717483'
+        INFISICAL_ENV = 'dev'
+        INFISICAL_PATH = '/'
     }
 
     stages {
@@ -37,45 +38,47 @@ pipeline {
                         variable: 'INFISICAL_TOKEN'
                     )
                 ]) {
-                        sh '''
-                            set +x
-                            set -eu
-                            umask 077
+                    sh '''
+                        set +x
+                        set -eu
+                        umask 077
 
-                            rm -f .env
-                        
-                            npx -y @infisical/cli export \
-                                --projectId="$INFISICAL_PROJECT_ID" \
-                                --env="$INFISICAL_ENV" \
-                                --path="$INFISICAL_PATH" \
-                                --token="$INFISICAL_TOKEN" \
-                                > .env
-                        
-                            test -s .env || { echo "ERRO: .env vazio."; exit 1; }
-                            for key in DATABASE_URL JWT_SECRET PORT; do
-                                if ! grep -Eq "^${key}=.*[^[:space:]\\\"']" .env; then
-                                    echo "ERRO: Variavel obrigatoria ausente ou vazia: $key"
-                                    exit 1
-                                fi
-                            done
-                        
-                           PORT_VALUE=$(grep '^PORT=' .env | cut -d= -f2- | tr -d "'\\"" | tr -d '[:space:]')
+                        rm -f .env
 
-                            if [ "$PORT_VALUE" != "7523" ]; then
-                                echo "ERRO: PORT deve ser 7523."
+                        npx -y @infisical/cli export \
+                            --projectId="$INFISICAL_PROJECT_ID" \
+                            --env="$INFISICAL_ENV" \
+                            --path="$INFISICAL_PATH" \
+                            --token="$INFISICAL_TOKEN" \
+                            > .env
+
+                        test -s .env || {
+                            echo "ERRO: .env vazio."
+                            exit 1
+                        }
+
+                        for key in DATABASE_URL JWT_SECRET PORT; do
+                            if ! grep -Eq "^${key}=.*[^[:space:]\\\"']" .env; then
+                                echo "ERRO: Variavel obrigatoria ausente ou vazia: $key"
                                 exit 1
                             fi
+                        done
 
-                            # Como no MS Moradores: a API responde na raiz (sem prefixo). O prefixo /financeiro
-                            # e o caminho /condominio ficam por conta do gateway e do proxy da faculdade.
-                            if grep -Eq "^API_PREFIX=.*[^[:space:]\\\"']" .env; then
-                                echo "ERRO: API_PREFIX deve ficar vazio (ou ausente) no Infisical."
-                                exit 1
-                            fi
+                        PORT_VALUE=$(grep '^PORT=' .env | cut -d= -f2- | tr -d "'\\"" | tr -d '[:space:]')
 
-                            echo "Variáveis carregadas:"
-                            cut -d= -f1 .env
-                        '''
+                        if [ "$PORT_VALUE" != "7523" ]; then
+                            echo "ERRO: PORT deve ser 7523."
+                            exit 1
+                        fi
+
+                        if grep -Eq "^API_PREFIX=.*[^[:space:]\\\"']" .env; then
+                            echo "ERRO: API_PREFIX deve ficar vazio (ou ausente) no Infisical."
+                            exit 1
+                        fi
+
+                        echo "Variaveis carregadas:"
+                        cut -d= -f1 .env
+                    '''
                 }
             }
         }
@@ -99,7 +102,7 @@ pipeline {
 
                     docker compose build
 
-                    echo "Imagem Docker construída."
+                    echo "Imagem Docker construida."
                 '''
             }
         }
@@ -109,10 +112,67 @@ pipeline {
                 sh '''
                     set -eu
 
+                    echo "Verificando containers na porta 7523..."
+
+                    docker ps --filter publish=7523
+
+                    OLD_CONTAINER="condominio-financeiro-api"
+                    EXPECTED_PROJECT="20262m-prj5-condominio-financeiro"
+
+                    if docker container inspect "$OLD_CONTAINER" > /dev/null 2>&1; then
+
+                        OLD_PROJECT=$(docker inspect \
+                            --format '{{index .Config.Labels "com.docker.compose.project"}}' \
+                            "$OLD_CONTAINER")
+
+                        if [ "$OLD_PROJECT" = "$EXPECTED_PROJECT" ]; then
+
+                            echo "Container antigo do Financeiro encontrado."
+                            echo "Removendo container antigo..."
+
+                            docker stop "$OLD_CONTAINER"
+                            docker rm "$OLD_CONTAINER"
+
+                        else
+
+                            echo "ERRO: Container antigo pertence a outro projeto ou nao possui identificacao."
+                            echo "Remocao automatica cancelada."
+
+                            exit 1
+
+                        fi
+
+                    else
+
+                        echo "Nenhum container antigo do Financeiro encontrado."
+
+                    fi
+
+                    echo "Verificando disponibilidade da porta 7523..."
+
+                    PORT_CONTAINERS=$(docker ps \
+                        --filter publish=7523 \
+                        --format '{{.Names}}')
+
+                    for container in $PORT_CONTAINERS; do
+
+                        if [ "$container" != "$APP_NAME" ]; then
+
+                            echo "ERRO: Porta 7523 ocupada pelo container $container."
+                            exit 1
+
+                        fi
+
+                    done
+
+                    echo "Iniciando deploy do Financeiro..."
+
                     docker compose up -d --no-build \
                         --force-recreate
 
                     echo "Deploy executado."
+
+                    docker compose ps
                 '''
             }
         }
@@ -131,33 +191,44 @@ pipeline {
                         "$APP_NAME")
 
                     if [ "$RUNNING" != "true" ]; then
-                        echo "ERRO: Container não está rodando."
+
+                        echo "ERRO: Container nao esta rodando."
 
                         docker compose logs --tail=50 \
                             "$APP_NAME" || true
 
                         exit 1
+
                     fi
 
-                    echo "Container em execução."
+                    echo "Container em execucao."
+
                     docker compose ps
 
-                    echo "Versão do Node.js no container:"
-                                        docker exec "$APP_NAME" node -v
+                    echo "Versao do Node.js no container:"
 
-                    echo "Verificando saúde da API..."
+                    docker exec "$APP_NAME" node -v
+
+                    echo "Verificando saude da API..."
 
                     for i in $(seq 1 30); do
-                       if docker exec "$APP_NAME" sh -c 'wget -T 2 -qO- "http://127.0.0.1:$PORT/health"' > /dev/null; then
+
+                        if docker exec "$APP_NAME" sh -c 'wget -T 2 -qO- "http://127.0.0.1:$PORT/health"' > /dev/null; then
+
                             echo "API Financeiro funcionando."
                             exit 0
+
                         fi
+
                         sleep 2
+
                     done
 
-                    echo "ERRO: API não respondeu ao Healthcheck."
+                    echo "ERRO: API nao respondeu ao Healthcheck."
+
+                    docker logs --tail=100 "$APP_NAME" || true
+
                     exit 1
-                        
                 '''
             }
         }
@@ -170,7 +241,7 @@ pipeline {
             ====================================
              CONDOMINIO FINANCEIRO
              DEPLOY EXECUTADO COM SUCESSO
-             PORTA: CONFIGURADA VIA INFISICAL
+             PORTA: 7523
             ====================================
             '''
         }
@@ -179,7 +250,7 @@ pipeline {
             echo '''
             ====================================
              CONDOMINIO FINANCEIRO
-             FALHA NA EXECUÇÃO DO PIPELINE
+             FALHA NA EXECUCAO DO PIPELINE
             ====================================
             '''
         }
@@ -188,7 +259,7 @@ pipeline {
             sh '''
                 set +x
                 rm -f .env
-        '''
-}
+            '''
+        }
     }
 }
